@@ -1,1 +1,9 @@
-node_modules
+node_modules/
+**/dist/
+.vite/
+.mf/
+.env
+*.log
+.DS_Store
+packages/benchmark/output/*.json
+packages/benchmark/output/*.csv

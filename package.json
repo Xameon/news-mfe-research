@@ -1,0 +1,29 @@
+{
+  "name": "news-mfe-research",
+  "version": "1.0.0",
+  "description": "",
+  "homepage": "https://github.com/Xameon/news-mfe-research#readme",
+  "bugs": {
+    "url": "https://github.com/Xameon/news-mfe-research/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xameon/news-mfe-research.git"
+  },
+  "license": "ISC",
+  "author": "Andrii Shmalenko",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "private": "true",
+  "workspaces": [
+    "packages/*",
+    "packages/remotes/*"
+  ],
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^7.0.2"
+  }
+}
