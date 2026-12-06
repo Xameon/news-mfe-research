@@ -7,10 +7,8 @@ import type {
   PrefetchGraphResponse,
   TelemetryPayload,
 } from '../types/api.types.js';
-import {
-  NGramModel,
-  resolveModuleSizes,
-} from '../classes/ngram-model.class.js';
+import { resolveModuleSizes } from '../services/module-sizes.service.js';
+import { NGramModel } from 'cost-aware-mfe-prefetcher';
 
 export async function registerTelemetryRoutes(app: FastifyInstance) {
   // ..................................................
@@ -55,16 +53,24 @@ export async function registerTelemetryRoutes(app: FastifyInstance) {
 
   app.get('/api/prefetch-graph', async (): Promise<PrefetchGraphResponse> => {
     const { rows } = await pool.query<NavigationEventRow>(`
-      SELECT prev_route, current_route, next_route, COUNT(*)::int AS hits
-      FROM navigation_events
-      GROUP BY prev_route, current_route, next_route
-    `);
-
-    const model = new NGramModel(rows);
-
-    const { bigrams, unigrams } = model.getProbabilityMaps();
+    SELECT prev_route, current_route, next_route, COUNT(*)::int AS hits
+    FROM navigation_events
+    GROUP BY prev_route, current_route, next_route
+  `);
 
     const moduleSizes = await resolveModuleSizes();
+    const model = new NGramModel(moduleSizes);
+
+    for (const row of rows) {
+      model.record({
+        prevRoute: row.prev_route,
+        currentRoute: row.current_route,
+        nextRoute: row.next_route,
+        hits: row.hits,
+      });
+    }
+
+    const { bigrams, unigrams } = model.buildGraph();
 
     return {
       bigrams,
