@@ -1,3 +1,4 @@
+import './index.css';
 import { useEffect, useState } from 'react';
 import { SearchBar } from './components/SearchBar';
 import {
@@ -48,17 +49,30 @@ export default function SearchModule({ onNavigate }: SearchModuleProps) {
   };
 
   return (
-    <section className='space-y-4'>
-      <div className='flex items-center justify-between'>
-        <h2 className='text-lg font-bold text-slate-900'>Пошук матеріалів</h2>
+    <section
+      aria-labelledby='search-title'
+      className='mx-auto max-w-4xl space-y-8'
+    >
+      <header className='flex flex-wrap items-end justify-between gap-5 border-b border-stone-300 pb-6'>
+        <div>
+          <p className='mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-red-800'>
+            Архів
+          </p>
+          <h1
+            id='search-title'
+            className='font-serif text-4xl font-semibold tracking-[-0.045em] text-stone-950'
+          >
+            Пошук матеріалів
+          </h1>
+        </div>
         <button
           type='button'
           onClick={() => go('/feed')}
-          className='rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
+          className='pb-1 text-sm text-stone-600 transition-colors hover:text-red-900'
         >
           До стрічки
         </button>
-      </div>
+      </header>
 
       <SearchBar
         value={query}
@@ -66,39 +80,48 @@ export default function SearchModule({ onNavigate }: SearchModuleProps) {
         onClear={() => setQuery('')}
       />
 
-      {loading && <p className='text-sm text-slate-500'>Пошук...</p>}
+      {loading && (
+        <p
+          role='status'
+          className='border-t border-stone-300 py-4 font-serif text-base italic text-stone-500'
+        >
+          Шукаємо...
+        </p>
+      )}
 
       {!loading && results.length === 0 && (
-        <div className='rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500'>
+        <div className='border-y border-stone-300 py-10 text-center font-serif text-lg italic text-stone-500'>
           За вашим запитом нічого не знайдено.
         </div>
       )}
 
-      <div className='space-y-2.5'>
+      <ul className='divide-y divide-stone-300 border-y border-stone-300'>
         {results.map((item) => (
-          <div
+          <li
             key={item.id}
-            className='flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs'
+            className='flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center'
           >
             <div>
-              <span className='text-xs font-medium text-blue-600'>
+              <span className='font-mono text-[10px] uppercase tracking-[0.14em] text-red-800'>
                 {item.category}
               </span>
-              <h3 className='text-sm font-semibold text-slate-900'>
+              <h2 className='mt-1 font-serif text-xl font-semibold tracking-tight text-stone-950'>
                 {item.title}
-              </h3>
-              <p className='mt-0.5 text-xs text-slate-600'>{item.summary}</p>
+              </h2>
+              <p className='mt-1 max-w-2xl text-sm leading-6 text-stone-600'>
+                {item.summary}
+              </p>
             </div>
             <button
               type='button'
               onClick={() => go(`/article/${item.id}`)}
-              className='shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-600'
+              className='shrink-0 self-start border-b border-stone-400 pb-1 text-sm font-medium text-stone-700 transition-colors hover:border-red-800 hover:text-red-900 sm:self-auto'
             >
               Відкрити
             </button>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

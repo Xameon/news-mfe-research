@@ -1,3 +1,4 @@
+import './index.css';
 import { useEffect, useState } from 'react';
 import { ArticleCard } from './components/ArticleCard';
 import {
@@ -49,50 +50,63 @@ export default function FeedModule({ onNavigate }: FeedModuleProps) {
   };
 
   return (
-    <section className='space-y-4'>
-      <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4'>
+    <section aria-labelledby='feed-title' className='space-y-8'>
+      <header className='flex flex-wrap items-end justify-between gap-5 border-b border-stone-300 pb-6'>
         <div>
-          <h2 className='text-lg font-bold text-slate-900'>Стрічка новин</h2>
-          <p className='text-xs text-slate-500'>
-            Мікрофронтенд Feed · прогнозування наступного переходу
+          <p className='mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-red-800'>
+            Технології · ідеї · люди
+          </p>
+          <h1
+            id='feed-title'
+            className='font-serif text-4xl font-semibold leading-none tracking-[-0.045em] text-stone-950 sm:text-5xl'
+          >
+            Стрічка новин
+          </h1>
+          <p className='mt-3 max-w-xl text-sm leading-6 text-stone-500'>
+            Добірка матеріалів про те, що змінює цифровий світ.
           </p>
         </div>
-        <div className='flex items-center gap-2'>
+        <div className='flex items-center gap-4 pb-1'>
           <button
             type='button'
             onClick={() => go(FEED_ROUTES.article(DEFAULT_ARTICLE_ID))}
-            className='rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700'
+            className='border-b border-red-800 pb-1 text-sm font-semibold text-red-900 transition-colors hover:text-red-700'
           >
             Перша стаття
           </button>
           <button
             type='button'
             onClick={() => go(FEED_ROUTES.search)}
-            className='rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
+            className='pb-1 text-sm text-stone-600 transition-colors hover:text-stone-950'
           >
             Пошук
           </button>
         </div>
-      </div>
+      </header>
 
       {loading && (
-        <div className='rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500'>
+        <div className='border-y border-stone-300 py-10 text-center font-serif text-lg italic text-stone-500'>
           Завантаження стрічки...
         </div>
       )}
       {error && (
-        <div className='rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700'>
+        <div
+          role='alert'
+          className='border-l-2 border-red-800 bg-red-50 px-5 py-4 text-sm text-red-900'
+        >
           {error}
         </div>
       )}
 
       {!loading && !error && (
-        <div className='grid gap-3 sm:grid-cols-2'>
-          {articles.map((article) => (
+        <div className='grid grid-cols-1 gap-x-10 md:grid-cols-2'>
+          {articles.map((article, index) => (
             <ArticleCard
               key={article.id}
               article={article}
               onSelect={(id) => go(FEED_ROUTES.article(id))}
+              featured={index === 0}
+              number={index + 1}
             />
           ))}
         </div>

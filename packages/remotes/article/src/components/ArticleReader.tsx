@@ -10,18 +10,18 @@ export function ArticleReader({ article }: ArticleReaderProps) {
   const readTime = estimateReadingMinutes(bodyText);
 
   return (
-    <article className='rounded-xl border border-slate-200 bg-white p-6 shadow-xs'>
-      <div className='mb-3 flex items-center gap-3 text-xs text-slate-500'>
-        <span className='rounded-full bg-indigo-50 px-2.5 py-0.5 font-medium text-indigo-700'>
-          {article.category}
-        </span>
+    <article className='mx-auto max-w-3xl border-t-2 border-stone-900 pt-6 sm:pt-9'>
+      <div className='mb-6 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-stone-500'>
+        <span className='text-red-800'>{article.category}</span>
         <span>~{readTime} хв читання</span>
       </div>
-      <h2 className='text-xl font-bold text-slate-900'>{article.title}</h2>
-      <p className='mt-3 text-sm font-medium text-slate-700'>
+      <h1 className='font-serif text-4xl font-semibold leading-[1.08] tracking-[-0.045em] text-stone-950 sm:text-5xl'>
+        {article.title}
+      </h1>
+      <p className='mt-6 font-serif text-xl leading-8 text-stone-700'>
         {article.summary}
       </p>
-      <div className='mt-4 space-y-3 border-t border-slate-100 pt-4 text-sm leading-relaxed text-slate-600'>
+      <div className='mt-8 border-t border-stone-300 pt-7 font-serif text-lg leading-8 text-stone-700'>
         <p>{bodyText}</p>
       </div>
     </article>

@@ -112,8 +112,8 @@ function PortalShell() {
   );
 
   return (
-    <div className='min-h-screen bg-slate-50/60 text-slate-900'>
-      <div className='mx-auto max-w-4xl px-4 py-6'>
+    <div className='min-h-screen text-slate-900'>
+      <div className='mx-auto max-w-6xl px-5 py-6 sm:px-8 sm:py-9'>
         <PortalHeader
           activeRoute={activeRoute}
           strategy={strategy}
@@ -123,7 +123,7 @@ function PortalShell() {
         <main>
           <Suspense
             fallback={
-              <div className='rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500'>
+              <div className='border-y border-stone-300 py-12 text-center font-serif text-lg italic text-stone-500'>
                 Завантаження мікрофронтенду...
               </div>
             }

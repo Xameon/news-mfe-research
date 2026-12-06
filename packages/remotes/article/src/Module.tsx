@@ -1,3 +1,4 @@
+import './index.css';
 import { useEffect, useState } from 'react';
 import { ArticleReader } from './components/ArticleReader';
 import {
@@ -57,12 +58,15 @@ export default function ArticleModule({
   const nextId = resolveNextArticleId(currentId);
 
   return (
-    <section className='space-y-4'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
+    <section className='space-y-6'>
+      <nav
+        aria-label='Дії зі статтею'
+        className='flex flex-wrap items-center justify-between gap-4'
+      >
         <button
           type='button'
           onClick={() => go('/feed')}
-          className='rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
+          className='pb-1 text-sm text-stone-600 transition-colors hover:text-red-900'
         >
           Назад до стрічки
         </button>
@@ -70,27 +74,33 @@ export default function ArticleModule({
           <button
             type='button'
             onClick={() => go(`/article/${nextId}`)}
-            className='rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700'
+            className='border-b border-red-800 pb-1 text-sm font-medium text-red-900 transition-colors hover:text-red-700'
           >
             Наступна стаття (#{nextId})
           </button>
           <button
             type='button'
             onClick={() => go('/search')}
-            className='rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
+            className='pb-1 text-sm text-stone-600 transition-colors hover:text-red-900'
           >
             Пошук
           </button>
         </div>
-      </div>
+      </nav>
 
       {loading && (
-        <div className='rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500'>
+        <div
+          role='status'
+          className='border-y border-stone-300 py-10 text-center font-serif text-lg italic text-stone-500'
+        >
           Завантаження статті...
         </div>
       )}
       {error && (
-        <div className='rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700'>
+        <div
+          role='alert'
+          className='border-l-2 border-red-800 bg-red-50 px-5 py-4 text-sm text-red-900'
+        >
           {error}
         </div>
       )}

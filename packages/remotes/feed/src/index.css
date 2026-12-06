@@ -1,1 +1,23 @@
 @import 'tailwindcss';
+
+:root {
+  color: #24231f;
+  background: #f3f0e9;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: #f3f0e9;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+::selection {
+  background: #e9b9a7;
+  color: #24231f;
+}

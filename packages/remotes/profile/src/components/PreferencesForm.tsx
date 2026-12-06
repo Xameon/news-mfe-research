@@ -34,32 +34,40 @@ export function PreferencesForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className='space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs'
+      className='max-w-2xl divide-y divide-stone-300 border-y border-stone-300'
     >
       <div>
-        <label className='block text-xs font-medium text-slate-700'>
+        <label
+          htmlFor='display-name'
+          className='block pt-6 font-mono text-[10px] uppercase tracking-[0.15em] text-stone-500'
+        >
           Імʼя користувача
         </label>
         <input
+          id='display-name'
           type='text'
           value={form.displayName}
           onChange={(e) =>
             setForm((prev) => ({ ...prev, displayName: e.target.value }))
           }
-          className='mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500'
+          className='mt-2 w-full border-b border-stone-300 bg-transparent py-3 font-serif text-xl text-stone-950 outline-none transition focus:border-red-800'
         />
       </div>
 
       <div>
-        <label className='block text-xs font-medium text-slate-700'>
+        <label
+          htmlFor='preferred-category'
+          className='block pt-6 font-mono text-[10px] uppercase tracking-[0.15em] text-stone-500'
+        >
           Пріоритетна рубрика
         </label>
         <select
+          id='preferred-category'
           value={form.preferredCategory}
           onChange={(e) =>
             setForm((prev) => ({ ...prev, preferredCategory: e.target.value }))
           }
-          className='mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500'
+          className='mt-2 w-full border-b border-stone-300 bg-transparent py-3 font-serif text-xl text-stone-950 outline-none transition focus:border-red-800'
         >
           {CATEGORIES.map((cat) => (
             <option key={cat} value={cat}>
@@ -69,31 +77,39 @@ export function PreferencesForm({
         </select>
       </div>
 
-      <label className='flex items-center gap-2.5 text-sm text-slate-700'>
+      <label className='flex items-center gap-3 py-6 text-sm text-stone-700'>
         <input
           type='checkbox'
           checked={form.digestEnabled}
           onChange={(e) =>
             setForm((prev) => ({ ...prev, digestEnabled: e.target.checked }))
           }
-          className='h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500'
+          className='h-4 w-4 accent-red-800'
         />
         <span>Отримувати щоденний дайджест</span>
       </label>
 
       {errorMsg && (
-        <p className='text-xs font-medium text-rose-600'>{errorMsg}</p>
+        <p
+          role='alert'
+          className='border-l-2 border-red-800 px-3 text-sm text-red-900'
+        >
+          {errorMsg}
+        </p>
       )}
 
-      <div className='flex items-center gap-3 pt-1'>
+      <div className='flex items-center gap-4 py-6'>
         <button
           type='submit'
-          className='rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700'
+          className='bg-stone-900 px-5 py-3 text-sm font-medium text-stone-50 transition-colors hover:bg-red-900'
         >
           Зберегти налаштування
         </button>
         {savedNotice && (
-          <span className='text-xs font-medium text-emerald-600'>
+          <span
+            role='status'
+            className='font-mono text-xs uppercase tracking-wider text-red-900'
+          >
             Збережено
           </span>
         )}
