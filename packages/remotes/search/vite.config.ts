@@ -1,7 +1,23 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { federation } from '@module-federation/vite';
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
-})
+  plugins: [
+    react(),
+    federation({
+      name: 'remote_search',
+      filename: 'remoteEntry.js',
+      exposes: {
+        './Module': './src/Module.tsx',
+      },
+      shared: {
+        react: { singleton: true },
+        'react-dom': { singleton: true },
+      },
+    }),
+  ],
+  build: { target: 'esnext' },
+  server: { port: 5003, strictPort: true, cors: true },
+  preview: { port: 5003, strictPort: true, cors: true },
+});

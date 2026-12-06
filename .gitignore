@@ -5,5 +5,4 @@ node_modules/
 .env
 *.log
 .DS_Store
-packages/benchmark/output/*.json
-packages/benchmark/output/*.csv
+packages/benchmark/output/

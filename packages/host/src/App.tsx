@@ -1,122 +1,264 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import React, { Suspense, useEffect, useRef } from 'react';
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
+import { Activity } from 'lucide-react';
+import {
+  getMetricsStore,
+  getRouteKey,
+  initWebVitals,
+  sendNavigationTelemetry,
+  type RouteKey,
+} from './metrics/telemetry';
+import {
+  fetchPrefetchGraph,
+  resolveStrategy,
+  runPrefetcher,
+} from './prefetcher/CostAwarePrefetcher';
 
-function App() {
-  const [count, setCount] = useState(0)
+const FeedModule = React.lazy(() => import('remote_feed/Module'));
+const ArticleModule = React.lazy(() => import('remote_article/Module'));
+const SearchModule = React.lazy(() => import('remote_search/Module'));
+const ProfileModule = React.lazy(() => import('remote_profile/Module'));
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+const queryClient = new QueryClient();
 
-      <div className="ticks"></div>
+function MeasuredView({
+  routeKey,
+  navStartRef,
+  fromRouteRef,
+  children,
+}: {
+  routeKey: RouteKey;
+  navStartRef: React.RefObject<number>;
+  fromRouteRef: React.RefObject<string>;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    const durationMs = Number(
+      (performance.now() - navStartRef.current).toFixed(2),
+    );
+    const store = getMetricsStore();
+    store.transitions.push({
+      from: fromRouteRef.current,
+      to: routeKey,
+      durationMs,
+      wasPrefetched: store.prefetchedRoutes.includes(routeKey),
+    });
+  }, [routeKey, navStartRef, fromRouteRef]);
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+  return <>{children}</>;
 }
 
-export default App
+function ArticleWrapper({
+  onNavigate,
+  navStartRef,
+  fromRouteRef,
+}: {
+  onNavigate: (path: string) => void;
+  navStartRef: React.RefObject<number>;
+  fromRouteRef: React.RefObject<string>;
+}) {
+  const { id } = useParams();
+  return (
+    <MeasuredView
+      routeKey='article'
+      navStartRef={navStartRef}
+      fromRouteRef={fromRouteRef}
+    >
+      <ArticleModule articleId={id} onNavigate={onNavigate} />
+    </MeasuredView>
+  );
+}
+
+function PortalShell() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const searchParams = new URLSearchParams(location.search);
+  const strategy = resolveStrategy(searchParams);
+
+  const prevRouteRef = useRef<string>('START');
+  const currentRouteRef = useRef<RouteKey>(getRouteKey(location.pathname));
+  const navStartRef = useRef<number>(performance.now());
+
+  const { data: graph } = useQuery({
+    queryKey: ['prefetch-graph'],
+    queryFn: fetchPrefetchGraph,
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    initWebVitals();
+  }, []);
+
+  useEffect(() => {
+    const activeRoute = getRouteKey(location.pathname);
+    runPrefetcher(strategy, graph, prevRouteRef.current, activeRoute);
+  }, [location.pathname, strategy, graph]);
+
+  const handleNavigate = (path: string) => {
+    const currentRoute = currentRouteRef.current;
+    const nextRoute = getRouteKey(path);
+
+    sendNavigationTelemetry(prevRouteRef.current, currentRoute, nextRoute);
+
+    prevRouteRef.current = currentRoute;
+    currentRouteRef.current = nextRoute;
+    navStartRef.current = performance.now();
+
+    navigate(path);
+  };
+
+  return (
+    <div
+      style={{
+        maxWidth: 860,
+        margin: '0 auto',
+        padding: '20px 16px',
+        fontFamily: 'system-ui, sans-serif',
+      }}
+    >
+      <header
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingBottom: 16,
+          marginBottom: 24,
+          borderBottom: '2px solid #e2e8f0',
+        }}
+      >
+        <nav style={{ display: 'flex', gap: 16 }}>
+          <a
+            href='/feed'
+            onClick={(e) => {
+              e.preventDefault();
+              handleNavigate('/feed');
+            }}
+          >
+            Стрічка
+          </a>
+          <a
+            href='/search'
+            onClick={(e) => {
+              e.preventDefault();
+              handleNavigate('/search');
+            }}
+          >
+            Пошук
+          </a>
+          <a
+            href='/profile'
+            onClick={(e) => {
+              e.preventDefault();
+              handleNavigate('/profile');
+            }}
+          >
+            Профіль
+          </a>
+        </nav>
+
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 13,
+            background: '#eff6ff',
+            color: '#1d4ed8',
+            padding: '4px 10px',
+            borderRadius: 999,
+            fontWeight: 600,
+          }}
+        >
+          <Activity size={14} /> Strategy: {strategy}
+        </span>
+      </header>
+
+      <main>
+        <Suspense fallback={<p>Завантаження мікрофронтенду...</p>}>
+          <Routes>
+            <Route
+              path='/'
+              element={
+                <MeasuredView
+                  routeKey='feed'
+                  navStartRef={navStartRef}
+                  fromRouteRef={prevRouteRef}
+                >
+                  <FeedModule onNavigate={handleNavigate} />
+                </MeasuredView>
+              }
+            />
+            <Route
+              path='/feed'
+              element={
+                <MeasuredView
+                  routeKey='feed'
+                  navStartRef={navStartRef}
+                  fromRouteRef={prevRouteRef}
+                >
+                  <FeedModule onNavigate={handleNavigate} />
+                </MeasuredView>
+              }
+            />
+            <Route
+              path='/article/:id'
+              element={
+                <ArticleWrapper
+                  onNavigate={handleNavigate}
+                  navStartRef={navStartRef}
+                  fromRouteRef={prevRouteRef}
+                />
+              }
+            />
+            <Route
+              path='/search'
+              element={
+                <MeasuredView
+                  routeKey='search'
+                  navStartRef={navStartRef}
+                  fromRouteRef={prevRouteRef}
+                >
+                  <SearchModule onNavigate={handleNavigate} />
+                </MeasuredView>
+              }
+            />
+            <Route
+              path='/profile'
+              element={
+                <MeasuredView
+                  routeKey='profile'
+                  navStartRef={navStartRef}
+                  fromRouteRef={prevRouteRef}
+                >
+                  <ProfileModule onNavigate={handleNavigate} />
+                </MeasuredView>
+              }
+            />
+          </Routes>
+        </Suspense>
+      </main>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <PortalShell />
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
+}

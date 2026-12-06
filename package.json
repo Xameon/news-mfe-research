@@ -15,7 +15,12 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:remotes": "npm run build -w @mfe/feed && npm run build -w @mfe/article && npm run build -w @mfe/search && npm run build -w @mfe/profile",
+    "preview:remotes": "concurrently \"npm run preview -w @mfe/feed\" \"npm run preview -w @mfe/article\" \"npm run preview -w @mfe/search\" \"npm run preview -w @mfe/profile\"",
+    "build:host": "npm run build -w @mfe/host",
+    "preview:host": "npm run preview -w @mfe/host",
+    "preview:all": "concurrently \"npm run preview:remotes\" \"npm run preview:host\""
   },
   "private": "true",
   "workspaces": [
