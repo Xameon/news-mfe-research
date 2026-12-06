@@ -1,55 +1,50 @@
-import type { MouseEvent } from 'react';
-import { User } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
+import { useState } from 'react';
+import { PreferencesForm } from './components/PreferencesForm';
+import type {
+  ProfileModuleProps,
+  ProfilePreferences,
+} from './types/profile.types';
+import {
+  loadProfilePreferences,
+  saveProfilePreferences,
+} from './utils/profile.utils';
 
-export interface RemoteProps {
-  onNavigate?: (path: string) => void;
-}
+export default function ProfileModule({ onNavigate }: ProfileModuleProps) {
+  const [preferences, setPreferences] = useState<ProfilePreferences>(() =>
+    loadProfilePreferences(),
+  );
 
-const READING_STATS = [
-  { category: 'Architecture', read: 14 },
-  { category: 'Performance', read: 22 },
-  { category: 'Web API', read: 9 },
-  { category: 'Algorithms', read: 17 },
-  { category: 'Backend', read: 11 },
-];
+  const handleSave = (next: ProfilePreferences) => {
+    saveProfilePreferences(next);
+    setPreferences(next);
+  };
 
-export default function ProfileModule({ onNavigate }: RemoteProps) {
-  const go = (e: MouseEvent, path: string) => {
-    e.preventDefault();
+  const go = (path: string) => {
     if (onNavigate) onNavigate(path);
-    else window.location.href = path;
+    else window.location.assign(path);
   };
 
   return (
-    <section
-      style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 20 }}
-    >
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <User size={22} /> Профіль та статистика читання (MFE: Profile — Heavy
-        Chunk)
-      </h2>
-      <p style={{ color: '#475569' }}>
-        Модуль містить бібліотеку візуалізації <code>recharts</code> і має
-        підвищену мережеву вагу для перевірки порогу Cost-Aware Prefetch.
-      </p>
-
-      <div style={{ margin: '20px 0' }}>
-        <BarChart width={520} height={220} data={READING_STATS}>
-          <XAxis dataKey='category' />
-          <YAxis />
-          <Tooltip />
-          <Bar dataKey='read' fill='#2563eb' radius={[4, 4, 0, 0]} />
-        </BarChart>
+    <section className='space-y-4'>
+      <div className='flex items-center justify-between'>
+        <div>
+          <h2 className='text-lg font-bold text-slate-900'>
+            Профіль користувача
+          </h2>
+          <p className='text-xs text-slate-500'>
+            Мікрофронтенд Profile · локальні налаштування читання
+          </p>
+        </div>
+        <button
+          type='button'
+          onClick={() => go('/feed')}
+          className='rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
+        >
+          Назад до стрічки
+        </button>
       </div>
 
-      <a
-        href='/feed'
-        onClick={(e) => go(e, '/feed')}
-        style={{ color: '#2563eb' }}
-      >
-        Повернутися до стрічки новин
-      </a>
+      <PreferencesForm initialValue={preferences} onSave={handleSave} />
     </section>
   );
 }

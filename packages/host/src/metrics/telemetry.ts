@@ -1,19 +1,6 @@
-import { onLCP, onINP, type Metric } from 'web-vitals';
-
-export type RouteKey = 'feed' | 'article' | 'search' | 'profile';
-
-export interface TransitionRecord {
-  from: string;
-  to: RouteKey;
-  durationMs: number;
-  wasPrefetched: boolean;
-}
-
-export interface BenchmarkMetrics {
-  vitals: Array<{ name: string; value: number; rating: string }>;
-  transitions: TransitionRecord[];
-  prefetchedRoutes: RouteKey[];
-}
+import { onINP, onLCP, type Metric } from 'web-vitals';
+import { STORAGE_KEYS, TELEMETRY_ENDPOINT } from '../constants/host.constants';
+import type { BenchmarkMetrics, RouteKey } from '../types/host.types';
 
 declare global {
   interface Window {
@@ -33,7 +20,7 @@ export function getMetricsStore(): BenchmarkMetrics {
   return window.__BENCHMARK_METRICS__;
 }
 
-export function initWebVitals() {
+export function initWebVitals(): void {
   const store = getMetricsStore();
 
   const record = (metric: Metric) => {
@@ -48,38 +35,25 @@ export function initWebVitals() {
   onINP(record);
 }
 
-export function getRouteKey(pathname: string): RouteKey {
-  if (pathname.startsWith('/article')) {
-    return 'article';
-  }
-
-  if (pathname.startsWith('/search')) {
-    return 'search';
-  }
-
-  if (pathname.startsWith('/profile')) {
-    return 'profile';
-  }
-
-  return 'feed';
-}
-
 export function getSessionId(): string {
-  let id = sessionStorage.getItem('mfe_session_id');
+  const existingSessionId = sessionStorage.getItem(STORAGE_KEYS.sessionId);
 
-  if (!id) {
-    id = crypto.randomUUID();
-    sessionStorage.setItem('mfe_session_id', id);
+  if (existingSessionId) {
+    return existingSessionId;
   }
 
-  return id;
+  const createdSessionId = crypto.randomUUID();
+
+  sessionStorage.setItem(STORAGE_KEYS.sessionId, createdSessionId);
+
+  return createdSessionId;
 }
 
 export function sendNavigationTelemetry(
   prevRoute: string,
   currentRoute: RouteKey,
   nextRoute: RouteKey,
-) {
+): void {
   const payload = JSON.stringify({
     sessionId: getSessionId(),
     prevRoute,
@@ -87,5 +61,5 @@ export function sendNavigationTelemetry(
     nextRoute,
   });
 
-  navigator.sendBeacon('http://localhost:4000/api/telemetry', payload);
+  navigator.sendBeacon(TELEMETRY_ENDPOINT, payload);
 }

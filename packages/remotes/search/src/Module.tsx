@@ -1,93 +1,104 @@
-import { useState, type MouseEvent } from 'react';
-import axios from 'axios';
+import { useEffect, useState } from 'react';
+import { SearchBar } from './components/SearchBar';
 import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-} from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+  buildSearchUrl,
+  SEARCH_DEBOUNCE_MS,
+} from './constants/search.constants';
+import { searchResultsSchema } from './schemas/search.schemas';
+import type { SearchModuleProps, SearchResultItem } from './types/search.types';
+import { normalizeSearchTerm } from './utils/search.utils';
 
-export interface RemoteProps {
-  onNavigate?: (path: string) => void;
-}
-
-interface NewsItem {
-  id: number;
-  title: string;
-  summary: string;
-}
-
-const queryClient = new QueryClient();
-
-function SearchContent({ onNavigate }: RemoteProps) {
+export default function SearchModule({ onNavigate }: SearchModuleProps) {
   const [query, setQuery] = useState('');
+  const [results, setResults] = useState<SearchResultItem[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const { data = [], isFetching } = useQuery<NewsItem[]>({
-    queryKey: ['news-search', query],
-    queryFn: async () =>
-      (
-        await axios.get('http://localhost:4000/api/news', {
-          params: { q: query },
+  useEffect(() => {
+    const normalized = normalizeSearchTerm(query);
+    let active = true;
+    setLoading(true);
+
+    const timer = setTimeout(() => {
+      fetch(buildSearchUrl(normalized))
+        .then(async (res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
         })
-      ).data,
-  });
+        .then((raw) => {
+          const parsed = searchResultsSchema.safeParse(raw);
+          if (active && parsed.success) setResults(parsed.data);
+        })
+        .catch(() => {
+          if (active) setResults([]);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, SEARCH_DEBOUNCE_MS);
 
-  const go = (e: MouseEvent, path: string) => {
-    e.preventDefault();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  const go = (path: string) => {
     if (onNavigate) onNavigate(path);
-    else window.location.href = path;
+    else window.location.assign(path);
   };
 
   return (
-    <section>
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Search size={22} /> Пошук по порталу (MFE: Search)
-      </h2>
-      <input
-        type='search'
+    <section className='space-y-4'>
+      <div className='flex items-center justify-between'>
+        <h2 className='text-lg font-bold text-slate-900'>Пошук матеріалів</h2>
+        <button
+          type='button'
+          onClick={() => go('/feed')}
+          className='rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
+        >
+          До стрічки
+        </button>
+      </div>
+
+      <SearchBar
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder='Введіть ключове слово (наприклад, Vite, Fastify, API)...'
-        style={{
-          width: '100%',
-          padding: '10px 12px',
-          borderRadius: 6,
-          border: '1px solid #cbd5e1',
-          marginBottom: 16,
-        }}
+        onChange={setQuery}
+        onClear={() => setQuery('')}
       />
-      {isFetching && <p>Пошук...</p>}
-      <div style={{ display: 'grid', gap: 10 }}>
-        {data.map((item) => (
+
+      {loading && <p className='text-sm text-slate-500'>Пошук...</p>}
+
+      {!loading && results.length === 0 && (
+        <div className='rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500'>
+          За вашим запитом нічого не знайдено.
+        </div>
+      )}
+
+      <div className='space-y-2.5'>
+        {results.map((item) => (
           <div
             key={item.id}
-            style={{
-              padding: 12,
-              border: '1px solid #e2e8f0',
-              borderRadius: 6,
-            }}
+            className='flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs'
           >
-            <a
-              href={`/article/${item.id}`}
-              onClick={(e) => go(e, `/article/${item.id}`)}
-              style={{ fontWeight: 600 }}
+            <div>
+              <span className='text-xs font-medium text-blue-600'>
+                {item.category}
+              </span>
+              <h3 className='text-sm font-semibold text-slate-900'>
+                {item.title}
+              </h3>
+              <p className='mt-0.5 text-xs text-slate-600'>{item.summary}</p>
+            </div>
+            <button
+              type='button'
+              onClick={() => go(`/article/${item.id}`)}
+              className='shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-600'
             >
-              {item.title}
-            </a>
-            <p style={{ margin: '4px 0 0', fontSize: 14, color: '#475569' }}>
-              {item.summary}
-            </p>
+              Відкрити
+            </button>
           </div>
         ))}
       </div>
     </section>
-  );
-}
-
-export default function SearchModule(props: RemoteProps) {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <SearchContent {...props} />
-    </QueryClientProvider>
   );
 }

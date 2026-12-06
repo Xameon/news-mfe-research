@@ -1,86 +1,102 @@
-import type { MouseEvent } from 'react';
-import axios from 'axios';
+import { useEffect, useState } from 'react';
+import { ArticleCard } from './components/ArticleCard';
 import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-} from '@tanstack/react-query';
-import { Newspaper, ArrowRight } from 'lucide-react';
+  DEFAULT_ARTICLE_ID,
+  FEED_ROUTES,
+  NEWS_ENDPOINT,
+} from './constants/feed.constants';
+import { feedResponseSchema } from './schemas/feed.schemas';
+import type { ArticleSummary, FeedModuleProps } from './types/feed.types';
 
-export interface RemoteProps {
-  onNavigate?: (path: string) => void;
-}
+export default function FeedModule({ onNavigate }: FeedModuleProps) {
+  const [articles, setArticles] = useState<ArticleSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-interface NewsItem {
-  id: number;
-  title: string;
-  summary: string;
-  category: string;
-}
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
 
-const queryClient = new QueryClient();
+    fetch(NEWS_ENDPOINT)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((raw) => {
+        const parsed = feedResponseSchema.safeParse(raw);
+        if (!parsed.success) throw new Error('Некоректний формат списку новин');
+        if (active) {
+          setArticles(parsed.data);
+          setError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active)
+          setError(err instanceof Error ? err.message : 'Помилка завантаження');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-function FeedContent({ onNavigate }: RemoteProps) {
-  const { data = [], isLoading } = useQuery<NewsItem[]>({
-    queryKey: ['news-feed'],
-    queryFn: async () =>
-      (await axios.get('http://localhost:4000/api/news')).data,
-  });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const go = (e: MouseEvent, path: string) => {
-    e.preventDefault();
+  const go = (path: string) => {
     if (onNavigate) onNavigate(path);
-    else window.location.href = path;
+    else window.location.assign(path);
   };
 
-  if (isLoading) return <p>Завантаження стрічки новин...</p>;
-
   return (
-    <section>
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Newspaper size={22} /> Стрічка новин (MFE: Feed)
-      </h2>
-      <div style={{ display: 'grid', gap: 12 }}>
-        {data.map((item) => (
-          <article
-            key={item.id}
-            style={{
-              border: '1px solid #e2e8f0',
-              borderRadius: 8,
-              padding: 16,
-            }}
+    <section className='space-y-4'>
+      <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4'>
+        <div>
+          <h2 className='text-lg font-bold text-slate-900'>Стрічка новин</h2>
+          <p className='text-xs text-slate-500'>
+            Мікрофронтенд Feed · прогнозування наступного переходу
+          </p>
+        </div>
+        <div className='flex items-center gap-2'>
+          <button
+            type='button'
+            onClick={() => go(FEED_ROUTES.article(DEFAULT_ARTICLE_ID))}
+            className='rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700'
           >
-            <span style={{ fontSize: 12, color: '#2563eb', fontWeight: 600 }}>
-              {item.category}
-            </span>
-            <h3 style={{ margin: '6px 0' }}>{item.title}</h3>
-            <p style={{ color: '#475569', margin: '0 0 12px' }}>
-              {item.summary}
-            </p>
-            <a
-              href={`/article/${item.id}`}
-              onClick={(e) => go(e, `/article/${item.id}`)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                color: '#2563eb',
-                textDecoration: 'none',
-              }}
-            >
-              Читати статтю <ArrowRight size={16} />
-            </a>
-          </article>
-        ))}
+            Перша стаття
+          </button>
+          <button
+            type='button'
+            onClick={() => go(FEED_ROUTES.search)}
+            className='rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
+          >
+            Пошук
+          </button>
+        </div>
       </div>
-    </section>
-  );
-}
 
-export default function FeedModule(props: RemoteProps) {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <FeedContent {...props} />
-    </QueryClientProvider>
+      {loading && (
+        <div className='rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500'>
+          Завантаження стрічки...
+        </div>
+      )}
+      {error && (
+        <div className='rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700'>
+          {error}
+        </div>
+      )}
+
+      {!loading && !error && (
+        <div className='grid gap-3 sm:grid-cols-2'>
+          {articles.map((article) => (
+            <ArticleCard
+              key={article.id}
+              article={article}
+              onSelect={(id) => go(FEED_ROUTES.article(id))}
+            />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

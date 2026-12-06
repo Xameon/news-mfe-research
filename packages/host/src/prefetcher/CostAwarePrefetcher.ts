@@ -1,58 +1,36 @@
 import axios from 'axios';
-import { getMetricsStore, type RouteKey } from '../metrics/telemetry';
-
-export type PrefetchStrategy = 'none' | 'all' | 'predictive';
-
-export interface PrefetchGraph {
-  bigrams: Record<string, Record<string, number>>;
-  unigrams: Record<string, Record<string, number>>;
-  moduleSizes: Record<RouteKey, number>;
-}
-
-const REMOTE_ENTRIES: Record<RouteKey, string> = {
-  feed: 'http://localhost:5001/remoteEntry.js',
-  article: 'http://localhost:5002/remoteEntry.js',
-  search: 'http://localhost:5003/remoteEntry.js',
-  profile: 'http://localhost:5004/remoteEntry.js',
-};
+import {
+  PREFETCH_GRAPH_ENDPOINT,
+  PREFETCH_THRESHOLDS,
+  REMOTE_ENTRY_URLS,
+} from '../constants/host.constants';
+import { getMetricsStore } from '../metrics/telemetry';
+import { prefetchGraphSchema } from '../schemas/host.schemas';
+import type {
+  PrefetchGraph,
+  PrefetchStrategy,
+  RouteKey,
+  UtilityCandidate,
+} from '../types/host.types';
+import { scheduleIdleTask } from '../utils/host.utils';
 
 const injectedUrls = new Set<string>();
 
-export function resetPrefetcherState() {
+export function resetPrefetcherState(): void {
   injectedUrls.clear();
   document
     .querySelectorAll('link[rel="prefetch"][data-mfe-prefetch="true"]')
     .forEach((el) => el.remove());
 }
 
-export function resolveStrategy(
-  searchParams: URLSearchParams,
-): PrefetchStrategy {
-  const fromUrl = searchParams.get('strategy') as PrefetchStrategy | null;
-
-  if (fromUrl === 'none' || fromUrl === 'all' || fromUrl === 'predictive') {
-    sessionStorage.setItem('mfe_prefetch_strategy', fromUrl);
-
-    return fromUrl;
-  }
-
-  const saved = sessionStorage.getItem(
-    'mfe_prefetch_strategy',
-  ) as PrefetchStrategy | null;
-
-  return saved || 'predictive';
-}
-
 export async function fetchPrefetchGraph(): Promise<PrefetchGraph> {
-  const { data } = await axios.get<PrefetchGraph>(
-    'http://localhost:4000/api/prefetch-graph',
-  );
+  const { data } = await axios.get<unknown>(PREFETCH_GRAPH_ENDPOINT);
 
-  return data;
+  return prefetchGraphSchema.parse(data);
 }
 
-function injectPrefetchLink(route: RouteKey) {
-  const href = REMOTE_ENTRIES[route];
+function injectPrefetchLink(route: RouteKey): void {
+  const href = REMOTE_ENTRY_URLS[route];
 
   if (!href || injectedUrls.has(href)) {
     return;
@@ -75,12 +53,49 @@ function injectPrefetchLink(route: RouteKey) {
   }
 }
 
-function scheduleIdle(task: () => void) {
-  if ('requestIdleCallback' in window) {
-    window.requestIdleCallback(task, { timeout: 300 });
-  } else {
-    setTimeout(task, 30);
+function selectPredictiveTargets(
+  graph: PrefetchGraph,
+  prevRoute: string,
+  currentRoute: RouteKey,
+): RouteKey[] {
+  const bigramKey = `${prevRoute}->${currentRoute}`;
+  const candidates =
+    graph.bigrams[bigramKey] ?? graph.unigrams[currentRoute] ?? {};
+
+  const scored: UtilityCandidate[] = [];
+  for (const [key, probability] of Object.entries(candidates)) {
+    if (!(key in REMOTE_ENTRY_URLS)) continue;
+    const route = key as RouteKey;
+    if (route === currentRoute) continue;
+
+    const sizeBytes =
+      graph.moduleSizes[route] ?? PREFETCH_THRESHOLDS.fallbackSizeBytes;
+    const sizeKb = sizeBytes / 1024;
+    const utilityScore = probability / Math.log10(sizeKb + 10);
+
+    scored.push({ route, probability, sizeKb, utilityScore });
   }
+
+  return scored
+    .filter(({ probability, sizeKb }) => {
+      const meetsProb = probability >= PREFETCH_THRESHOLDS.minProbability;
+      const withinBudget =
+        sizeKb <= PREFETCH_THRESHOLDS.maxStandardSizeKb ||
+        probability >= PREFETCH_THRESHOLDS.highProbabilityBypassKb;
+      return meetsProb && withinBudget;
+    })
+    .sort((a, b) => b.utilityScore - a.utilityScore)
+    .map((item) => item.route);
+}
+
+function isConstrainedNetwork(): boolean {
+  const nav = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+
+  return Boolean(
+    nav.connection?.saveData || nav.connection?.effectiveType === '2g',
+  );
 }
 
 export function runPrefetcher(
@@ -88,56 +103,32 @@ export function runPrefetcher(
   graph: PrefetchGraph | undefined,
   prevRoute: string,
   currentRoute: RouteKey,
-) {
-  if (strategy === 'none') return;
-
-  const conn = (
-    navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string };
-    }
-  ).connection;
-
-  if (conn?.saveData || conn?.effectiveType === '2g') {
+): void {
+  if (strategy === 'none' || isConstrainedNetwork()) {
     return;
   }
 
   if (strategy === 'all') {
-    scheduleIdle(() => {
-      (Object.keys(REMOTE_ENTRIES) as RouteKey[]).forEach((route) => {
-        if (route !== currentRoute) injectPrefetchLink(route);
-      });
-    });
+    scheduleIdleTask(
+      () => {
+        (Object.keys(REMOTE_ENTRY_URLS) as RouteKey[]).forEach((route) => {
+          if (route !== currentRoute) injectPrefetchLink(route);
+        });
+      },
+      PREFETCH_THRESHOLDS.idleTimeoutMs,
+      PREFETCH_THRESHOLDS.fallbackDelayMs,
+    );
     return;
   }
 
-  if (!graph) {
-    return;
-  }
+  if (!graph) return;
 
-  const bigramKey = `${prevRoute}->${currentRoute}`;
-  const candidates =
-    graph.bigrams[bigramKey] || graph.unigrams[currentRoute] || {};
-
-  const selectedRoutes = (
-    Object.entries(candidates) as Array<[RouteKey, number]>
-  )
-    .filter(([route]) => route !== currentRoute && route in REMOTE_ENTRIES)
-    .map(([route, probability]) => {
-      const sizeBytes = graph.moduleSizes[route] ?? 100_000;
-      const sizeKb = sizeBytes / 1024;
-      const utilityScore = probability / Math.log10(sizeKb + 10);
-
-      return { route, probability, sizeKb, utilityScore };
-    })
-    .filter(({ probability, sizeKb }) => {
-      const passesProbability = probability >= 0.25;
-      const passesCostBudget = sizeKb <= 300 || probability >= 0.75;
-
-      return passesProbability && passesCostBudget;
-    })
-    .sort((a, b) => b.utilityScore - a.utilityScore);
-
-  scheduleIdle(() => {
-    selectedRoutes.forEach(({ route }) => injectPrefetchLink(route));
-  });
+  const targets = selectPredictiveTargets(graph, prevRoute, currentRoute);
+  scheduleIdleTask(
+    () => {
+      targets.forEach((route) => injectPrefetchLink(route));
+    },
+    PREFETCH_THRESHOLDS.idleTimeoutMs,
+    PREFETCH_THRESHOLDS.fallbackDelayMs,
+  );
 }

@@ -1,103 +1,100 @@
-import type { MouseEvent } from 'react';
-import axios from 'axios';
+import { useEffect, useState } from 'react';
+import { ArticleReader } from './components/ArticleReader';
 import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-} from '@tanstack/react-query';
-import { BookOpen, ArrowLeft, ArrowRight } from 'lucide-react';
+  articleEndpoint,
+  FALLBACK_ARTICLE_ID,
+} from './constants/article.constants';
+import { articleDetailSchema } from './schemas/article.schemas';
+import type { ArticleDetail, ArticleModuleProps } from './types/article.types';
+import { resolveNextArticleId } from './utils/article.utils';
 
-export interface RemoteProps {
-  articleId?: string;
-  onNavigate?: (path: string) => void;
-}
+export default function ArticleModule({
+  articleId,
+  onNavigate,
+}: ArticleModuleProps) {
+  const currentId = articleId || FALLBACK_ARTICLE_ID;
+  const [article, setArticle] = useState<ArticleDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-interface ArticleDetail {
-  id: number;
-  title: string;
-  summary: string;
-  content: string;
-  category: string;
-}
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
 
-const queryClient = new QueryClient();
+    fetch(articleEndpoint(currentId))
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((raw) => {
+        const parsed = articleDetailSchema.safeParse(raw);
+        if (!parsed.success) throw new Error('Некоректні дані статті');
+        if (active) {
+          setArticle(parsed.data);
+          setError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active)
+          setError(
+            err instanceof Error ? err.message : 'Помилка завантаження статті',
+          );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-function ArticleContent({ articleId, onNavigate }: RemoteProps) {
-  const id = articleId || window.location.pathname.split('/').pop() || '1';
-  const nextId = (Number(id) % 10) + 1;
+    return () => {
+      active = false;
+    };
+  }, [currentId]);
 
-  const { data, isLoading } = useQuery<ArticleDetail>({
-    queryKey: ['article', id],
-    queryFn: async () =>
-      (await axios.get(`http://localhost:4000/api/news/${id}`)).data,
-  });
-
-  const go = (e: MouseEvent, path: string) => {
-    e.preventDefault();
+  const go = (path: string) => {
     if (onNavigate) onNavigate(path);
-    else window.location.href = path;
+    else window.location.assign(path);
   };
 
-  if (isLoading || !data) return <p>Завантаження статті...</p>;
+  const nextId = resolveNextArticleId(currentId);
 
   return (
-    <article
-      style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 20 }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-        }}
-      >
-        <a
-          href='/feed'
-          onClick={(e) => go(e, '/feed')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+    <section className='space-y-4'>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <button
+          type='button'
+          onClick={() => go('/feed')}
+          className='rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
         >
-          <ArrowLeft size={16} /> Назад до стрічки
-        </a>
-        <span style={{ fontSize: 12, color: '#2563eb', fontWeight: 600 }}>
-          {data.category}
-        </span>
+          Назад до стрічки
+        </button>
+        <div className='flex items-center gap-2'>
+          <button
+            type='button'
+            onClick={() => go(`/article/${nextId}`)}
+            className='rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700'
+          >
+            Наступна стаття (#{nextId})
+          </button>
+          <button
+            type='button'
+            onClick={() => go('/search')}
+            className='rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100'
+          >
+            Пошук
+          </button>
+        </div>
       </div>
 
-      <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <BookOpen size={22} /> {data.title}
-      </h2>
-      <p style={{ fontWeight: 500, color: '#334155' }}>{data.summary}</p>
-      <p style={{ lineHeight: 1.6, color: '#1e293b' }}>{data.content}</p>
-
-      <div
-        style={{
-          marginTop: 24,
-          paddingTop: 16,
-          borderTop: '1px solid #e2e8f0',
-        }}
-      >
-        <a
-          href={`/article/${nextId}`}
-          onClick={(e) => go(e, `/article/${nextId}`)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            color: '#2563eb',
-            fontWeight: 500,
-          }}
-        >
-          Наступна стаття #{nextId} <ArrowRight size={16} />
-        </a>
-      </div>
-    </article>
-  );
-}
-
-export default function ArticleModule(props: RemoteProps) {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <ArticleContent {...props} />
-    </QueryClientProvider>
+      {loading && (
+        <div className='rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500'>
+          Завантаження статті...
+        </div>
+      )}
+      {error && (
+        <div className='rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700'>
+          {error}
+        </div>
+      )}
+      {!loading && !error && article && <ArticleReader article={article} />}
+    </section>
   );
 }
