@@ -99,7 +99,7 @@ export default function SearchModule({ onNavigate }: SearchModuleProps) {
         {results.map((item) => (
           <li
             key={item.id}
-            className='flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center'
+            className='flex flex-row justify-between gap-4 py-5'
           >
             <div>
               <span className='font-mono text-[10px] uppercase tracking-[0.14em] text-red-800'>
@@ -115,7 +115,7 @@ export default function SearchModule({ onNavigate }: SearchModuleProps) {
             <button
               type='button'
               onClick={() => go(`/article/${item.id}`)}
-              className='shrink-0 self-start border-b border-stone-400 pb-1 text-sm font-medium text-stone-700 transition-colors hover:border-red-800 hover:text-red-900 sm:self-auto'
+              className='self-center border-b border-stone-400 pb-1 text-sm font-medium text-stone-700 transition-colors hover:border-red-800 hover:text-red-900'
             >
               Відкрити
             </button>
