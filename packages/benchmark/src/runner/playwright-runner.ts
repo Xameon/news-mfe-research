@@ -61,20 +61,22 @@ export async function runJourneySession(
 
   let totalTransferredBytes = 0;
   const bytesByRoute: Partial<Record<RouteKey, number>> = {};
-
-  cdp.on('Network.loadingFinished', (event) => {
-    totalTransferredBytes += event.encodedDataLength || 0;
-  });
+  const requestRouteMap = new Map<string, RouteKey>();
 
   cdp.on('Network.responseReceived', (event) => {
     const route = resolveRouteByRequestUrl(event.response.url);
-    const len = Number(
-      event.response.headers['content-length'] ||
-        event.response.headers['Content-Length'] ||
-        0,
-    );
-    if (route && len > 0) {
-      bytesByRoute[route] = (bytesByRoute[route] ?? 0) + len;
+    if (route) {
+      requestRouteMap.set(event.requestId, route);
+    }
+  });
+
+  cdp.on('Network.loadingFinished', (event) => {
+    const bytes = event.encodedDataLength || 0;
+    totalTransferredBytes += bytes;
+
+    const route = requestRouteMap.get(event.requestId);
+    if (route && bytes > 0) {
+      bytesByRoute[route] = (bytesByRoute[route] ?? 0) + bytes;
     }
   });
 

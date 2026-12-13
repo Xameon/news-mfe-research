@@ -45,15 +45,11 @@ export function buildSummaryRows(
       avgTransitionMs: calculateMean(
         subset.map((item) => item.avgTransitionMs),
       ),
-      avgTrafficKB: Number(
-        (
-          calculateMean(subset.map((item) => item.totalTransferredBytes)) / 1024
-        ).toFixed(1),
+      avgTrafficBytes: Math.round(
+        calculateMean(subset.map((item) => item.totalTransferredBytes)),
       ),
-      avgWastedPrefetchKB: Number(
-        (
-          calculateMean(subset.map((item) => item.wastedPrefetchBytes)) / 1024
-        ).toFixed(1),
+      avgWastedPrefetchBytes: Math.round(
+        calculateMean(subset.map((item) => item.wastedPrefetchBytes)),
       ),
       avgHitRatePct: calculateMean(subset.map((item) => item.hitRatePct)),
       avgPrefetchLinks: calculateMean(
@@ -65,12 +61,12 @@ export function buildSummaryRows(
 
 export function formatSummaryCsv(rows: SummaryRow[]): string {
   const header =
-    'strategy,avgTransitionMs,avgTrafficKB,avgWastedPrefetchKB,avgHitRatePct,avgPrefetchLinks\n';
+    'strategy,avgTransitionMs,avgTrafficBytes,avgWastedPrefetchBytes,avgHitRatePct,avgPrefetchLinks\n';
 
   const body = rows
     .map(
       (r) =>
-        `${r.strategy},${r.avgTransitionMs},${r.avgTrafficKB},${r.avgWastedPrefetchKB},${r.avgHitRatePct},${r.avgPrefetchLinks}`,
+        `${r.strategy},${r.avgTransitionMs},${r.avgTrafficBytes},${r.avgWastedPrefetchBytes},${r.avgHitRatePct},${r.avgPrefetchLinks}`,
     )
     .join('\n');
 

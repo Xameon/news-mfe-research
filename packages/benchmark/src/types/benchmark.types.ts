@@ -40,8 +40,8 @@ export interface JourneyResult {
 export interface SummaryRow {
   strategy: Strategy;
   avgTransitionMs: number;
-  avgTrafficKB: number;
-  avgWastedPrefetchKB: number;
+  avgTrafficBytes: number;
+  avgWastedPrefetchBytes: number;
   avgHitRatePct: number;
   avgPrefetchLinks: number;
 }

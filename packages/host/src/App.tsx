@@ -35,8 +35,8 @@ const queryClient = new QueryClient();
 
 interface RouteNavigationContext {
   onNavigate: (path: string) => void;
-  navStartRef: React.MutableRefObject<number>;
-  fromRouteRef: React.MutableRefObject<string>;
+  navStartRef: React.RefObject<number>;
+  fromRouteRef: React.RefObject<string>;
 }
 
 function ArticleRouteView({
